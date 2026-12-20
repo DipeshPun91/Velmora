@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { cars } from "@/lib/cars";
 import { credits } from "@/lib/credits";
+import Button from "../ui/Button";
 
 export default function Footer() {
   const [selected, setSelected] = useState<string | null>(null);
@@ -31,18 +32,12 @@ export default function Footer() {
         </h2>
 
         <div className="flex gap-2">
-          <button
-            onClick={() => setSelected(null)}
-            className="cursor-pointer border border-white/25 bg-transparent px-5 py-2.5 text-sm font-medium text-white transition-colors hover:border-white/60 hover:bg-white hover:text-[#05070d]"
-          >
+          <Button variant="outline" size="sm">
             Stand them up
-          </button>
-          <button
-            onClick={() => scrollTo({ top: 0, behavior: "smooth" })}
-            className="cursor-pointer border border-white bg-white px-5 py-2.5 text-sm font-medium text-[#05070d] transition-colors hover:bg-white/85"
-          >
+          </Button>
+          <Button variant="white" size="sm">
             Back to the top
-          </button>
+          </Button>
         </div>
       </div>
 

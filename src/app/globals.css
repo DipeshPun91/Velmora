@@ -19,6 +19,14 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+h1,
+h2 {
+  font-size: clamp(2.75rem, 8vw, 8rem);
+  font-stretch: 125%;
+  line-height: 0.95;
+  max-width: 12ch;
+}
+
 :focus-visible {
   outline: 3px solid var(--blue);
   outline-offset: 3px;

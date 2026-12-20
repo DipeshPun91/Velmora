@@ -14,6 +14,7 @@ import { standIn, facade, line, glow, mesh } from "@/lib/scene";
 import { newView } from "@/lib/view";
 import { boot } from "@/lib/boot";
 import Studio from "./Studio";
+import Button from "../ui/Button";
 
 const GAP = 9;
 
@@ -487,12 +488,14 @@ export default function Hall() {
               </h1>
               <p>Go in, walk around every car and pick its colour.</p>
             </div>
-            <button
-              className="pointer-events-auto mt-6 min-w-59 cursor-pointer bg-(--blue) px-7 py-3.5 font-[inherit] text-white transition-colors hover:bg-[#2f7ae8]"
+            <Button
+              variant="primary"
+              size="lg"
+              className="pointer-events-auto mt-6 min-w-59"
               onClick={() => enter.current()}
             >
               Open the showroom
-            </button>
+            </Button>
           </div>
         )}
 
@@ -517,12 +520,9 @@ export default function Hall() {
             ))}
           </div>
           {!failed && (
-            <button
-              className="mt-6 cursor-pointer bg-(--blue) px-7 py-3.5 font-[inherit] text-white transition-colors hover:bg-[#2f7ae8] disabled:cursor-default disabled:opacity-50"
-              onClick={show}
-            >
+            <Button variant="primary" size="md" className="mt-6" onClick={show}>
               Walk around it
-            </button>
+            </Button>
           )}
           <p>Scroll to walk to the next car.</p>
         </div>

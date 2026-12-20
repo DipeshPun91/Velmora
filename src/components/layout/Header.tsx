@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Button from "../ui/Button";
 
 const links = [
   ["showroom", "Showroom"],
@@ -12,9 +13,6 @@ const links = [
 
 // Leaning parallelogram: top edge shifted right of the bottom edge.
 const bar = "[clip-path:polygon(24px_0,100%_0,calc(100%-24px)_100%,0_100%)]";
-// Top-left and bottom-right corners cut at an angle.
-const cut =
-  "[clip-path:polygon(12px_0,100%_0,100%_calc(100%-12px),calc(100%-12px)_100%,0_100%,0_12px)]";
 
 export default function Header() {
   const [active, setActive] = useState("showroom");
@@ -81,10 +79,7 @@ export default function Header() {
           ))}
         </ul>
 
-        <a
-          href="#book"
-          className={`ml-auto flex h-9 items-center gap-2 whitespace-nowrap border border-white/15 bg-[#1d68d3]/90 px-5 text-xs font-semibold tracking-wide text-white transition-all duration-300 hover:border-white/40 hover:bg-[#2f7ae8] hover:shadow-[0_0_24px_rgba(77,141,255,0.35)] sm:px-6 sm:text-[13px] lg:ml-2 ${cut}`}
-        >
+        <Button variant="primary" size="sm" cut>
           Book a drive
           <svg
             viewBox="0 0 16 16"
@@ -96,7 +91,7 @@ export default function Header() {
           >
             <path d="M3 8h10M9 4l4 4-4 4" />
           </svg>
-        </a>
+        </Button>
 
         <button
           className="cursor-pointer border border-white/15 px-3.5 py-1.5 text-[13px] font-medium tracking-wide text-white/80 transition-colors hover:border-white/40 hover:text-white lg:hidden"

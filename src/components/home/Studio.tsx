@@ -2,6 +2,7 @@
 import { useEffect, useState, type RefObject } from "react";
 import { cars, paintStore, usePaints } from "@/lib/cars";
 import type { View } from "@/lib/view";
+import Button from "@/components/ui/Button";
 
 const angles: Record<string, [number, number]> = {
   "Three quarter": [0.7, 0.2],
@@ -18,9 +19,6 @@ type Props = {
   onGo: (i: number) => void;
   onClose: () => void;
 };
-
-const btn =
-  "cursor-pointer border-2 border-transparent bg-[#1b1d24] px-3.5 py-2.5 font-[inherit] text-[0.85rem] text-white transition-colors hover:bg-[#242733] aria-pressed:bg-white aria-pressed:text-black";
 
 export default function Studio({ view, update, index, onGo, onClose }: Props) {
   const car = cars[index];
@@ -45,23 +43,36 @@ export default function Studio({ view, update, index, onGo, onClose }: Props) {
 
   return (
     <>
-      <button
-        className="absolute left-(--edge) top-20 z-6 cursor-pointer border-2 border-transparent bg-[#1b1d24] px-3.5 py-2.5 font-[inherit] text-[0.85rem] text-white transition-colors hover:bg-[#242733]"
+      <Button
+        variant="quiet"
+        size="sm"
+        className="absolute left-(--edge) top-20 z-6"
         onClick={onClose}
       >
-        ← Back to the hall
-      </button>
+        <svg
+          viewBox="0 0 16 16"
+          className="hidden size-3.5 sm:block"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          aria-hidden="true"
+        >
+          <path d="M13 8H3M7 4L3 8l4 4" />
+        </svg>
+        Back to the hall
+      </Button>
 
       <div className="absolute bottom-6 left-(--edge) z-6 flex flex-wrap max-[800px]:bottom-[calc(45%+8px)]">
         {Object.keys(angles).map((a) => (
-          <button
+          <Button
             key={a}
+            variant="quiet"
+            size="sm"
             aria-pressed={a === angle}
             onClick={() => look(a)}
-            className={btn}
           >
             {a}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -93,31 +104,33 @@ export default function Studio({ view, update, index, onGo, onClose }: Props) {
         <p>Light wall</p>
         <div className="flex flex-wrap gap-1.5">
           {["To match", "White", "Stripes"].map((w) => (
-            <button
+            <Button
               key={w}
+              variant="quiet"
+              size="sm"
               aria-pressed={w === wall}
               onClick={() => {
                 update({ wall: w });
                 setWall(w);
               }}
-              className={btn}
             >
               {w}
-            </button>
+            </Button>
           ))}
         </div>
 
-        <button
+        <Button
+          variant="quiet"
+          size="sm"
           aria-pressed={lights}
           onClick={() => {
             const next = !lights;
             update({ lights: next });
             setLights(next);
           }}
-          className={btn}
         >
           Headlights {lights ? "on" : "off"}
-        </button>
+        </Button>
 
         <dl className="grid grid-cols-[1fr_auto] gap-2">
           <dt>Power</dt>
@@ -129,18 +142,22 @@ export default function Studio({ view, update, index, onGo, onClose }: Props) {
         </dl>
 
         <div className="mt-auto flex flex-wrap gap-1.5">
-          <button
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1"
             onClick={() => onGo((index + cars.length - 1) % cars.length)}
-            className={`${btn} flex-1`}
           >
             Previous
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            className="flex-1"
             onClick={() => onGo((index + 1) % cars.length)}
-            className={`${btn} flex-1`}
           >
             Next car
-          </button>
+          </Button>
         </div>
       </aside>
     </>

@@ -37,3 +37,14 @@ export const carLoader = () => ({
 export const isPaint = (m: THREE.Mesh) =>
   m.name.endsWith("__paint") ||
   (m.material as THREE.Material).name.endsWith("__paint");
+
+// One finished copy of a car, ready to add to a scene. Resolves with a stand-in-free result or rejects.
+export const buildCar = (id: string) =>
+  new Promise<THREE.Group>((resolve, reject) =>
+    carLoader().load(
+      `/cars/${id}.glb`,
+      (g) => resolve(g.scene),
+      undefined,
+      reject,
+    ),
+  );
