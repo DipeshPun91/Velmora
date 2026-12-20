@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { boot } from "@/lib/boot";
+import { queueBuild } from "@/lib/boot";
 
-// Builds a heavy section a little after start-up (so scrolling never has to), or sooner if the
-// visitor gets close. The placeholder keeps its height and link id until then.
+// Builds a heavy section in the background, one at a time and never while the page is moving,
+// or straight away if the visitor gets close. `after` only sets the order (lowest first).
+// The placeholder keeps its height and link id until then.
 export default function Lazy({
   id,
   height,
@@ -18,10 +19,7 @@ export default function Lazy({
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    let timer = 0;
-    const off = boot.onReveal(() => {
-      timer = window.setTimeout(() => setReady(true), after);
-    });
+    const cancel = queueBuild(after, () => setReady(true));
     const seen = new IntersectionObserver(
       ([e]) => {
         if (e.isIntersecting) setReady(true);
@@ -30,11 +28,16 @@ export default function Lazy({
     );
     seen.observe(box.current!);
     return () => {
-      off();
-      clearTimeout(timer);
+      cancel();
       seen.disconnect();
     };
   }, [after]);
+  // The page just got taller: tell the smooth-scroll and scroll tools to measure it again.
+  useEffect(() => {
+    if (!ready) return;
+    const id = requestAnimationFrame(() => dispatchEvent(new Event("resize")));
+    return () => cancelAnimationFrame(id);
+  }, [ready]);
   return (
     <div ref={box}>{ready ? children : <div id={id} style={{ height }} />}</div>
   );

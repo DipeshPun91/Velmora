@@ -15,8 +15,11 @@ export default function Home() {
       <Header />
       <main>
         <Hall />
-        <Lazy id="race" height="100svh" after={1200}>
+        <Lazy id="race" height="max(100svh, 620px)" after={1800}>
           <Race />
+        </Lazy>
+        <Lazy id="tunnel" height="400vh" after={3600}>
+          <Tunnel />
         </Lazy>
       </main>
       <Footer />
