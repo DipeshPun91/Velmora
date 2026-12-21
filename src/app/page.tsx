@@ -8,6 +8,7 @@ import Race from "@/components/home/Race";
 import Tunnel from "@/components/home/Tunnel";
 import Footer from "@/components/layout/Footer";
 import Stunts from "@/components/home/Stunts";
+import Films from "@/components/home/Films";
 
 export default function Home() {
   return (
@@ -23,6 +24,7 @@ export default function Home() {
           <Tunnel />
         </Lazy>
         <Stunts />
+        <Films />
       </main>
       <Footer />
     </>
