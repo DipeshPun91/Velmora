@@ -7,6 +7,7 @@ import Lazy from "@/components/home/Lazy";
 import Race from "@/components/home/Race";
 import Tunnel from "@/components/home/Tunnel";
 import Footer from "@/components/layout/Footer";
+import Stunts from "@/components/home/Stunts";
 
 export default function Home() {
   return (
@@ -21,6 +22,7 @@ export default function Home() {
         <Lazy id="tunnel" height="400vh" after={3600}>
           <Tunnel />
         </Lazy>
+        <Stunts />
       </main>
       <Footer />
     </>
