@@ -10,6 +10,7 @@ import Footer from "@/components/layout/Footer";
 import Stunts from "@/components/home/Stunts";
 import Films from "@/components/home/Films";
 import AllSeven from "@/components/home/AllSeven";
+import Book from "@/components/home/Book";
 
 export default function Home() {
   return (
@@ -28,6 +29,9 @@ export default function Home() {
         <Films />
         <Lazy id="all" height="300vh" after={5400}>
           <AllSeven />
+        </Lazy>
+        <Lazy id="book" height="100svh" after={7200}>
+          <Book />
         </Lazy>
       </main>
       <Footer />
