@@ -70,7 +70,7 @@ const beams: Paint = (g, w, h) => {
   fade.addColorStop(0.55, "rgba(255,248,232,0.16)");
   fade.addColorStop(1, "rgba(255,248,232,0)");
   g.fillStyle = fade;
-  g.filter = "blur(10px)";
+  g.filter = "blur(5px)";
   for (const side of [-1, 1]) {
     const start = w / 2 + side * LAMP_X * px;
     const end = start + side * SPREAD * px;
@@ -136,6 +136,16 @@ const fit = (model: THREE.Object3D) => {
   model.position.y -= box.min.y;
 };
 
+// Same picture, own opacity: the texture is painted and uploaded only once
+const copy = (mesh: ReturnType<typeof decal>) =>
+  new THREE.Mesh(mesh.geometry, mesh.material.clone());
+
+const whenIdle = (fn: () => void) => {
+  if ("requestIdleCallback" in window)
+    requestIdleCallback(fn, { timeout: 600 });
+  else setTimeout(fn, 120);
+};
+
 function goTo(i: number) {
   const hall = document.getElementById("all");
   if (!hall) return;
@@ -161,7 +171,7 @@ export default function AllSeven() {
     } catch {
       return;
     }
-    renderer.setPixelRatio(dpr());
+    renderer.setPixelRatio(Math.min(dpr(), 1.5));
 
     const scene = new THREE.Scene();
     const sky = new THREE.Color();
@@ -197,6 +207,18 @@ export default function AllSeven() {
     scene.add(title);
     let titleMesh: ReturnType<typeof words> | undefined;
 
+    const master = {
+      shadow: decal(2.9, 4.8, shade, false, 256),
+      tail: decal(2.8, 1.9, halo("rgba(255,20,30,0.75)"), true, 256),
+      beam: decal(BEAM_W, BEAM_L, beams, true, 512),
+      lamp: decal(0.6, 0.45, halo("rgba(255,255,255,0.95)"), true, 128),
+    };
+    for (const m of Object.values(master)) m.rotation.x = -Math.PI / 2;
+    const flatten = (m: THREE.Mesh) => {
+      m.rotation.x = -Math.PI / 2;
+      return m as ReturnType<typeof decal>;
+    };
+
     const loader = carLoader();
     const bays = cars.map((c, i) => {
       const paint = new THREE.MeshPhysicalMaterial({
@@ -209,23 +231,17 @@ export default function AllSeven() {
       const stand = standIn(paint);
       car.add(stand);
 
-      const shadow = decal(2.9, 4.8, shade, false, 256);
+      const shadow = flatten(copy(master.shadow));
       shadow.position.set(0.22, 0.005, 0.18);
 
-      const tail = decal(2.8, 1.9, halo("rgba(255,20,30,0.75)"), true, 256);
+      const tail = flatten(copy(master.tail));
       tail.position.set(0, 0.008, -1.85);
 
-      const beam = decal(BEAM_W, BEAM_L, beams, true, 1024);
+      const beam = flatten(copy(master.beam));
       beam.renderOrder = 2;
 
       const lamps = [-0.62, 0.62].map((x) => {
-        const lamp = decal(
-          0.6,
-          0.45,
-          halo("rgba(255,255,255,0.95)"),
-          true,
-          128,
-        );
+        const lamp = flatten(copy(master.lamp));
         lamp.position.set(x, 0.55, 1.7);
         lamp.material.depthTest = false;
         lamp.renderOrder = 3;
@@ -279,6 +295,7 @@ export default function AllSeven() {
           b.text = words(b.name, 2.5, 0.6, family, 0.52);
           b.label.add(b.text);
         }
+        whenIdle(warm);
       });
 
     let loadIdx = 0;
@@ -297,18 +314,26 @@ export default function AllSeven() {
             .setFromObject(g.scene)
             .getSize(new THREE.Vector3());
           b.head.set(size.x * 0.3, size.y * 0.45, size.z / 2 - 0.25);
-          b.car.remove(b.stand);
-          b.car.add(g.scene);
-          loadNext();
+          // Prepare shaders in the background before the car is first drawn
+          const show = () => {
+            if (disposed) return;
+            b.car.remove(b.stand);
+            b.car.add(g.scene);
+            warm();
+            whenIdle(loadNext); // one model at a time, between scroll frames
+          };
+          if (renderer instanceof THREE.WebGLRenderer)
+            renderer.compileAsync(g.scene, camera, scene).then(show, show);
+          else show();
         },
         undefined,
         (err) => {
           console.error(`Could not load /cars/${b.id}.glb`, err);
-          loadNext();
+          whenIdle(loadNext);
         },
       );
     };
-    loadNext();
+    whenIdle(loadNext);
 
     let width = 0,
       height = 0;
@@ -343,6 +368,21 @@ export default function AllSeven() {
         visible / (2 * Math.tan(THREE.MathUtils.degToRad(15))),
         0,
       );
+    };
+
+    const resize = () => {
+      if (el.clientWidth === width && el.clientHeight === height) return;
+      width = el.clientWidth;
+      height = el.clientHeight;
+      renderer.setSize(width, height, false);
+      layout();
+    };
+
+    // Draw once while still off screen, so models and textures reach the graphics card early
+    const warm = () => {
+      if (disposed || visible || !el.clientWidth || !el.clientHeight) return;
+      resize();
+      renderer.render(scene, camera);
     };
 
     let visible = false;
@@ -387,12 +427,7 @@ export default function AllSeven() {
       last = now;
       if (!visible) return;
 
-      if (el.clientWidth !== width || el.clientHeight !== height) {
-        width = el.clientWidth;
-        height = el.clientHeight;
-        renderer.setSize(width, height, false);
-        layout();
-      }
+      resize();
 
       const rect = section.getBoundingClientRect();
       const k = THREE.MathUtils.clamp(

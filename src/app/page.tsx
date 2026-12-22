@@ -27,9 +27,7 @@ export default function Home() {
         </Lazy>
         <Stunts />
         <Films />
-        <Lazy id="all" height="300vh" after={5400}>
-          <AllSeven />
-        </Lazy>
+        <AllSeven />
         <Lazy id="book" height="100svh" after={7200}>
           <Book />
         </Lazy>
