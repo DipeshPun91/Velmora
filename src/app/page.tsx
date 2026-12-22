@@ -28,7 +28,7 @@ export default function Home() {
         <Stunts />
         <Films />
         <AllSeven />
-        <Lazy id="book" height="100svh" after={7200}>
+        <Lazy id="book" height="max(100svh, 720px)" after={7200} near={3}>
           <Book />
         </Lazy>
       </main>

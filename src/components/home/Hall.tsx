@@ -108,7 +108,8 @@ export default function Hall() {
       queueMicrotask(() => setFailed(true));
       return done;
     }
-    renderer.setPixelRatio(dpr());
+    // Fewer pixels to fill on high-density screens
+    renderer.setPixelRatio(Math.min(dpr(), weak() ? 1 : 1.25));
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#060a14");
@@ -134,11 +135,11 @@ export default function Hall() {
     scene.add(floor);
 
     const mirror = new Reflector(new THREE.PlaneGeometry(70, 160), {
-      textureWidth: 512,
-      textureHeight: 512,
+      textureWidth: 256,
+      textureHeight: 256,
       color: 0x777777,
     });
-    mirror.visible = !weak();
+    mirror.visible = false;
     mirror.rotation.x = -Math.PI / 2;
     mirror.position.set(0, -0.02, -20);
     scene.add(mirror);
@@ -220,8 +221,11 @@ export default function Hall() {
       return bay;
     });
 
+    let sized = "";
     const resize = () => {
       const { clientWidth: w, clientHeight: h } = canvas.current!;
+      if (sized === `${w}x${h}`) return; // nothing changed, so keep the canvas
+      sized = `${w}x${h}`;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.fov = w < h ? 68 : 45;
@@ -310,7 +314,7 @@ export default function Hall() {
     mirror.onBeforeRender = (r, sc, cam, ...rest) => {
       const was = bays.map((b) => b.holder.visible);
       bays.forEach((b, i) => {
-        if (Math.abs(i - at) > 1.2) b.holder.visible = false;
+        if (Math.abs(i - at) > 0.6) b.holder.visible = false;
       });
       mirrorPass(r, sc, cam, ...rest);
       bays.forEach((b, i) => {
@@ -320,18 +324,24 @@ export default function Hall() {
 
     const color = new THREE.Color();
     let warmed = false;
+    let lampState = "";
 
     const draw = () => {
       if (!visible) return;
       // Behind the splash: draw nothing, except one hidden frame once every car is ready,
-      // so shaders and textures are prepared before the cars roll in.
-      if (!boot.revealedAt) {
+      // so shaders, models and textures are prepared before the cars roll in.
+      const warming = !boot.revealedAt;
+      if (warming) {
         if (warmed || !bays.every((b) => b.ready)) return;
         warmed = true;
       }
 
+      // Same speed even when frames are dropped
+      const frames = gsap.ticker.deltaRatio(60);
+      const follow = 1 - Math.pow(0.92, frames);
+
       const target = progress * (bays.length - 1);
-      at = calm ? Math.round(target) : at + (target - at) * 0.08;
+      at = calm ? Math.round(target) : at + (target - at) * follow;
       const a = Math.floor(at);
       const b = Math.min(a + 1, bays.length - 1);
       const k = THREE.MathUtils.smoothstep(at - a, 0, 1);
@@ -348,8 +358,8 @@ export default function Hall() {
 
       const v = view.current;
       if (v.on && !calm && !drag && performance.now() - v.touched > 5000)
-        v.yaw += 0.003;
-      near += ((v.on ? 1 : 0) - near) * (calm ? 1 : 0.08);
+        v.yaw += 0.003 * frames;
+      near += ((v.on ? 1 : 0) - near) * (calm ? 1 : follow);
       yaw += (v.yaw - yaw) * 0.12;
       pitch += (v.pitch - pitch) * 0.12;
       el.style.touchAction = v.on ? "none" : "auto";
@@ -382,14 +392,21 @@ export default function Hall() {
         camera.clearViewOffset();
       }
 
+      // Search the models for lamps only when the switch or the loaded cars change
+      const lamps = `${v.lights}:${bays.filter((bay) => bay.ready).length}`;
+      if (lamps !== lampState) {
+        lampState = lamps;
+        for (const bay of bays)
+          bay.holder.traverse((o) => {
+            if (
+              o instanceof THREE.Mesh &&
+              (o.material === glow || o.name.endsWith("__lamp"))
+            )
+              o.visible = v.lights;
+          });
+      }
+
       for (const bay of bays) {
-        bay.holder.traverse((o) => {
-          if (
-            o instanceof THREE.Mesh &&
-            (o.material === glow || o.name.endsWith("__lamp"))
-          )
-            o.visible = v.lights;
-        });
         const map = v.wall === "Stripes" ? stripes : null;
         if (bay.wall.map !== map) {
           bay.wall.map = map;
@@ -398,8 +415,10 @@ export default function Hall() {
       }
 
       // Draw only what the camera can use: nearby bays, and the forecourt until you are inside.
+      // The hidden first frame draws everything.
       bays.forEach((bay, i) => {
-        bay.holder.visible = bay.ready && i - at < 2.5 && at - i < 1;
+        bay.holder.visible =
+          bay.ready && (warming || (i - at < 2.5 && at - i < 1));
       });
       court.forEach((c, i) => {
         c.visible = bays[i].ready && door.t < 0.5;
@@ -436,7 +455,15 @@ export default function Hall() {
         bay.wall.color.lerp(color, 0.1);
       }
 
+      if (warming) scene.traverse((o) => (o.frustumCulled = false));
       renderer.render(scene, camera);
+      if (warming) {
+        scene.traverse((o) => (o.frustumCulled = true));
+        // Tell the splash it can lift
+        requestAnimationFrame(() =>
+          dispatchEvent(new Event("velmora:hall-ready")),
+        );
+      }
     };
 
     gsap.ticker.add(draw);

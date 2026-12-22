@@ -6,7 +6,8 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 
 import { carLoader, isPaint } from "@/lib/loadCar";
 import { View } from "@/lib/renderer";
-import { dpr, weak } from "@/lib/perf";
+import { weak } from "@/lib/perf";
+import { ratio, changes } from "@/lib/frames";
 import { cars, paintStore } from "@/lib/cars";
 import { standIn } from "@/lib/scene";
 
@@ -171,7 +172,7 @@ export default function AllSeven() {
     } catch {
       return;
     }
-    renderer.setPixelRatio(Math.min(dpr(), 1.5));
+    renderer.setPixelRatio(ratio());
 
     const scene = new THREE.Scene();
     const sky = new THREE.Color();
@@ -420,6 +421,7 @@ export default function AllSeven() {
 
     let frame = 0,
       last = performance.now();
+    const changed = changes();
 
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
@@ -437,6 +439,16 @@ export default function AllSeven() {
       );
       const n = THREE.MathUtils.smoothstep(k, 0.2, 0.65);
       const mix = THREE.MathUtils.lerp;
+
+      // Redraw only when scroll, size, lamps, paint or loaded content changed
+      const state = bays.map(
+        (b) =>
+          `${!b.stand.parent} ${b.glow.toFixed(3)} ${paintStore.get()[b.id]?.color}`,
+      );
+      if (
+        !changed(`${k.toFixed(4)} ${width} ${height} ${!!titleMesh} ${state}`)
+      )
+        return;
 
       skyTint(sky, n);
       sunTint(sun.color, n);

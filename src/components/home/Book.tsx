@@ -4,7 +4,8 @@ import Image from "next/image";
 import * as THREE from "three";
 import { carLoader, isPaint } from "@/lib/loadCar";
 import { View } from "@/lib/renderer";
-import { dpr, weak } from "@/lib/perf";
+import { weak } from "@/lib/perf";
+import { ratio, changes } from "@/lib/frames";
 import { cars, paintStore, usePaints } from "@/lib/cars";
 import { standIn } from "@/lib/scene";
 
@@ -83,12 +84,11 @@ export default function Book() {
         canvas: canvas.current!,
         antialias: !weak(),
         alpha: true,
-        preserveDrawingBuffer: true,
       });
     } catch {
       return;
     }
-    renderer.setPixelRatio(dpr());
+    renderer.setPixelRatio(ratio());
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
@@ -130,9 +130,16 @@ export default function Book() {
             if (o instanceof THREE.Mesh && isPaint(o)) o.material = mat;
           });
           fit(g.scene);
-          group.remove(stand);
-          group.add(g.scene);
-          model.ready = true;
+          const show = () => {
+            if (!alive) return;
+            group.remove(stand);
+            group.add(g.scene);
+            model.ready = true;
+          };
+          // Prepare shaders in the background before the first draw
+          if (renderer instanceof THREE.WebGLRenderer)
+            renderer.compileAsync(g.scene, camera, scene).then(show, show);
+          else show();
         },
         undefined,
         (err) => console.error(`Could not load /cars/${c.id}.glb`, err),
@@ -149,33 +156,69 @@ export default function Book() {
       lastH = 0,
       last = performance.now();
 
+    // Work only within one screen of the section, and only when the picture changes
+    const changed = changes();
+    let near = false,
+      dirty = true;
+    const seen = new IntersectionObserver(
+      ([e]) => {
+        near = e.isIntersecting;
+      },
+      { rootMargin: "100% 0px" },
+    );
+    seen.observe(canvas.current!.closest("section")!);
+
+    let lastScroll = 0,
+      lastShot = 0;
+    const onScroll = () => {
+      lastScroll = performance.now();
+    };
+    addEventListener("scroll", onScroll, { passive: true });
+
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
+      if (!near) return;
+
       const el = canvas.current!;
       for (const m of models) m.mat.color.set(paintStore.get()[m.id].color);
 
-      // Side-on picture for the tiles and ticket (one per frame, only when needed)
-      const next = models.find(
-        (m) => m.ready && m.snapped !== paintStore.get()[m.id].color,
-      );
+      // Snapshots only while the page is still, spaced apart
+      const still = now - lastScroll > 200 && now - lastShot > 120;
+      const next = still
+        ? models.find(
+            (m) => m.ready && m.snapped !== paintStore.get()[m.id].color,
+          )
+        : undefined;
       if (next) {
+        lastShot = now;
         for (const m of models) m.group.visible = m === next;
         next.group.position.x = 0;
         next.group.rotation.y = Math.PI / 2;
         renderer.setSize(480, 200, false);
         renderer.render(scene, side);
         next.snapped = paintStore.get()[next.id].color;
-        const data = el.toDataURL();
-        setShots((s) => ({ ...s, [next.id]: data }));
+        const shotId = next.id;
+        // toBlob makes the PNG without blocking the page the way toDataURL does
+        el.toBlob((blob) => {
+          if (!blob || !alive) return;
+          const url = URL.createObjectURL(blob);
+          setShots((s) => {
+            if (s[shotId]) URL.revokeObjectURL(s[shotId]);
+            return { ...s, [shotId]: url };
+          });
+        });
         resize = true;
       }
+
+      if (!near) return;
 
       const w = el.clientWidth,
         h = el.clientHeight;
       if (resize || w !== lastW || h !== lastH) {
         resize = false;
+        dirty = true;
         lastW = w;
         lastH = h;
         renderer.setSize(w, h, false);
@@ -204,11 +247,21 @@ export default function Book() {
         m.group.position.x = x;
         m.group.rotation.y = Math.PI / 2 - 0.5;
       }
-      renderer.render(scene, camera);
+
+      const ready = models.find((m) => m.id === shown)!.ready;
+      const moved = changed(
+        `${shown} ${x.toFixed(3)} ${paintStore.get()[shown].color} ${ready}`,
+      );
+      if (moved || dirty) {
+        dirty = false;
+        renderer.render(scene, camera);
+      }
     };
     frame = requestAnimationFrame(draw);
     return () => {
       alive = false;
+      seen.disconnect();
+      removeEventListener("scroll", onScroll);
       cancelAnimationFrame(frame);
       models.forEach((m) => m.mat.dispose());
       renderer.dispose();

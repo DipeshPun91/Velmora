@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { carLoader, isPaint } from "@/lib/loadCar";
 import { View } from "@/lib/renderer";
-import { dpr, weak } from "@/lib/perf";
+import { weak } from "@/lib/perf";
+import { ratio, changes } from "@/lib/frames";
 import { cars, paintStore, usePaints } from "@/lib/cars";
 import { standIn } from "@/lib/scene";
 import Button from "../ui/Button";
@@ -106,7 +107,7 @@ export default function Race() {
       });
       return () => seen.disconnect();
     }
-    renderer.setPixelRatio(dpr());
+    renderer.setPixelRatio(ratio());
 
     const own: { dispose(): void }[] = []; // only what this section made; the cars' geometry is shared
     const scene = new THREE.Scene();
@@ -170,6 +171,8 @@ export default function Race() {
       ),
     );
 
+    const changed = changes();
+    let loaded = 0; // redraw when another car arrives
     const loader = carLoader();
     const racers = cars.map((c, i) => {
       const x = (i - 3) * LANE;
@@ -192,11 +195,13 @@ export default function Race() {
           });
           car.add(gltf.scene);
           car.visible = true;
+          loaded++;
         },
         undefined,
         () => {
           car.add(standIn(paint)); // only if the model could not be loaded
           car.visible = true;
+          loaded++;
         },
       );
       const trail = flat(2.3, 1, new THREE.MeshBasicMaterial(), x, 0.04, 0);
@@ -242,6 +247,10 @@ export default function Race() {
           setT(time);
         }
       }
+      // A finished or waiting race is a still picture: draw it only when something changed
+      const colors = racers.map((r) => paintStore.get()[r.id].color);
+      if (!changed(`${time} ${loaded} ${colors}`)) return;
+
       const s = Math.max(time, 0);
       const far = racers.map((r) => distance(s, r.sec));
       const mean = far.reduce((a, b) => a + b, 0) / far.length;
